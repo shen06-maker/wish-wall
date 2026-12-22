@@ -1,0 +1,6 @@
+{
+  "name": "新年許願牆",
+  "description": "給研習現場同仁共用的溫暖軟木板許願牆，寫下一句新年願望、挑選便利貼顏色、即時同步並用愛心為彼此加油。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

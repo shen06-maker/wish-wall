@@ -1,0 +1,55 @@
+{
+  "entities": {
+    "Wish": {
+      "title": "Wish",
+      "description": "A single sticky-note New Year wish pinned to the shared workshop corkboard wall.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "The wish message written by a participant."
+        },
+        "color": {
+          "type": "string",
+          "enum": ["butter", "peach", "mint", "sky", "lavender", "cream"],
+          "description": "Sticky note paper color theme."
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "Optional display nickname; defaults to 匿名同仁."
+        },
+        "tilt": {
+          "type": "number",
+          "description": "Visual rotation angle in degrees between -4 and 4."
+        },
+        "likes": {
+          "type": "number",
+          "description": "Total number of heart reactions on the wish."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the wish was pinned."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": ["text", "color", "author", "tilt", "likes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/wishes/{wishId}": {
+      "schema": {
+        "$ref": "#/entities/Wish"
+      },
+      "description": "Public shared collection of New Year sticky-note wishes for the workshop board. No login required; no PII stored."
+    }
+  }
+}

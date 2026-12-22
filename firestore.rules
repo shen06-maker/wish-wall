@@ -1,0 +1,75 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidWishColor(color) {
+      return color in ['butter', 'peach', 'mint', 'sky', 'lavender', 'cream'];
+    }
+
+    function isValidWish(data) {
+      return (
+        data.keys().hasAll(['text', 'color', 'author', 'tilt', 'likes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['text', 'color', 'author', 'tilt', 'likes', 'createdAt', 'updatedAt']) &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 140 &&
+        data.color is string && isValidWishColor(data.color) &&
+        data.author is string && data.author.size() >= 1 && data.author.size() <= 20 &&
+        data.tilt is number && data.tilt >= -4 && data.tilt <= 4 &&
+        data.likes is int && data.likes >= 0 && data.likes <= 1000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp
+      );
+    }
+
+    function isLikeToggleUpdate() {
+      return (
+        incoming().diff(existing()).affectedKeys().hasOnly(['likes', 'updatedAt']) &&
+        incoming().text == existing().text &&
+        incoming().color == existing().color &&
+        incoming().author == existing().author &&
+        incoming().tilt == existing().tilt &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().likes == existing().likes + 1 ||
+          (existing().likes > 0 && incoming().likes == existing().likes - 1)
+        )
+      );
+    }
+
+    // Public no-login workshop wishing wall (no PII stored)
+    match /wishes/{wishId} {
+      allow get: if isValidId(wishId);
+      allow list: if request.query.limit != null && request.query.limit <= 150;
+      allow create: if (
+        isValidId(wishId) &&
+        isValidWish(incoming()) &&
+        incoming().likes == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time
+      );
+      allow update: if (
+        isValidId(wishId) &&
+        isValidWish(incoming()) &&
+        isLikeToggleUpdate()
+      );
+      allow delete: if false;
+    }
+  }
+}
