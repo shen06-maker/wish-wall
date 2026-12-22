@@ -14,6 +14,8 @@ import {
 } from 'firebase/firestore';
 import { PenLine, RefreshCw } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { HostDashboard } from './components/HostDashboard';
+import { ScreenWallView } from './components/ScreenWallView';
 import { WishComposer } from './components/WishComposer';
 import { WishNote } from './components/WishNote';
 import { db, handleFirestoreError, OperationType } from './lib/firebase';
@@ -96,6 +98,10 @@ function WishingWallApp() {
 
         snapshot.forEach((docSnap) => {
           const data = docSnap.data();
+          if (data.hidden === true) {
+            knownIdsRef.current.add(docSnap.id);
+            return;
+          }
           const wish: Wish = {
             id: docSnap.id,
             text: typeof data.text === 'string' ? data.text : '',
@@ -103,6 +109,7 @@ function WishingWallApp() {
             author: typeof data.author === 'string' ? data.author : DEFAULT_AUTHOR,
             tilt: typeof data.tilt === 'number' ? data.tilt : 1,
             likes: typeof data.likes === 'number' && data.likes >= 0 ? data.likes : 0,
+            hidden: false,
             createdAt: (data.createdAt as Timestamp | null) ?? null,
             updatedAt: (data.updatedAt as Timestamp | null) ?? null,
           };
@@ -291,9 +298,9 @@ function WishingWallApp() {
         <div className="mx-auto grid h-16 max-w-[1600px] grid-cols-[auto_auto] sm:grid-cols-[240px_1fr_auto] items-center justify-between gap-4 px-5 sm:px-8">
           <a
             href="#top"
-            className="font-serif text-xl font-black tracking-tight text-[#1B1816] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B93822]"
+            className="font-serif text-2xl sm:text-[26px] font-black tracking-tight text-[#B93822] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B93822]"
           >
-            新年許願牆
+            活動現場互動站
           </a>
 
           <div
@@ -565,9 +572,20 @@ function WishingWallApp() {
 }
 
 export default function App() {
+  const viewMode =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('view')
+      : null;
+
   return (
     <ErrorBoundary>
-      <WishingWallApp />
+      {viewMode === 'screen' ? (
+        <ScreenWallView />
+      ) : viewMode === 'host' ? (
+        <HostDashboard />
+      ) : (
+        <WishingWallApp />
+      )}
     </ErrorBoundary>
   );
 }

@@ -9,6 +9,7 @@ export interface Wish {
   author: string;
   tilt: number;
   likes: number;
+  hidden?: boolean;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
 }
@@ -24,12 +25,22 @@ export interface WishColorConfig {
   pinRim: string;
 }
 
+export interface LotteryState {
+  active: boolean;
+  winnerWishId: string;
+  drawnIds: string[];
+  drawToken: number;
+}
+
 // Synchronized with firebase-blueprint.json and firestore.rules
-export const MAX_WISH_LENGTH = 140;
+export const MAX_WISH_LENGTH = 20;
 export const MAX_AUTHOR_LENGTH = 20;
 export const DEFAULT_AUTHOR = '匿名同仁';
 export const WISHES_LIST_LIMIT = 150;
 export const WISHES_COLLECTION = 'wishes';
+export const HIDDEN_WISHES_COLLECTION = 'hiddenWishes';
+export const LOTTERY_COLLECTION = 'appState';
+export const LOTTERY_DOC_ID = 'lottery';
 
 export const WISH_COLORS: WishColorConfig[] = [
   {

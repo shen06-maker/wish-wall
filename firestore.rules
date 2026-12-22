@@ -23,15 +23,25 @@ service cloud.firestore {
       return color in ['butter', 'peach', 'mint', 'sky', 'lavender', 'cream'];
     }
 
+    // Verified host email allowlist enforced strictly by Firestore rules
+    function isHost() {
+      return (
+        request.auth != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email in ['shen06@gfeh.org']
+      );
+    }
+
     function isValidWish(data) {
       return (
         data.keys().hasAll(['text', 'color', 'author', 'tilt', 'likes', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['text', 'color', 'author', 'tilt', 'likes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['text', 'color', 'author', 'tilt', 'likes', 'createdAt', 'updatedAt', 'hidden']) &&
         data.text is string && data.text.size() >= 1 && data.text.size() <= 140 &&
         data.color is string && isValidWishColor(data.color) &&
         data.author is string && data.author.size() >= 1 && data.author.size() <= 20 &&
         data.tilt is number && data.tilt >= -4 && data.tilt <= 4 &&
         data.likes is int && data.likes >= 0 && data.likes <= 1000000 &&
+        (!('hidden' in data) || data.hidden is bool) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp
       );
@@ -53,22 +63,89 @@ service cloud.firestore {
       );
     }
 
-    // Public no-login workshop wishing wall (no PII stored)
+    function isValidLotteryState(data) {
+      return (
+        data.keys().hasAll(['active', 'winnerWishId', 'drawnIds', 'drawToken', 'updatedAt']) &&
+        data.keys().hasOnly(['active', 'winnerWishId', 'drawnIds', 'drawToken', 'updatedAt']) &&
+        data.active is bool &&
+        data.winnerWishId is string && data.winnerWishId.size() <= 128 &&
+        (data.winnerWishId == '' || isValidId(data.winnerWishId)) &&
+        data.drawnIds is list && data.drawnIds.size() <= 150 &&
+        (data.drawnIds.size() == 0 || data.drawnIds[0] is string) &&
+        data.drawToken is int && data.drawToken >= 0 && data.drawToken <= 1000000 &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time
+      );
+    }
+
+    // Public no-login workshop wishing wall (visible wishes only; no PII stored)
     match /wishes/{wishId} {
-      allow get: if isValidId(wishId);
+      // Non-hosts can never get a doc marked hidden: true directly
+      allow get: if isValidId(wishId) && (isHost() || !('hidden' in resource.data) || resource.data.hidden == false);
+      // Bounded list of visible wishes; hidden wishes are moved atomically to host-only /hiddenWishes
       allow list: if request.query.limit != null && request.query.limit <= 150;
       allow create: if (
         isValidId(wishId) &&
         isValidWish(incoming()) &&
-        incoming().likes == 0 &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time
+        (!('hidden' in incoming()) || incoming().hidden == false) &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().text.size() <= 20 &&
+            incoming().likes == 0 &&
+            incoming().createdAt == request.time
+          ) ||
+          (
+            // Host atomic restore from /hiddenWishes/{wishId}
+            isHost() &&
+            !existsAfter(/databases/$(database)/documents/hiddenWishes/$(wishId))
+          )
+        )
       );
       allow update: if (
         isValidId(wishId) &&
         isValidWish(incoming()) &&
         isLikeToggleUpdate()
       );
+      // Removal from /wishes is ONLY allowed atomically when preserved in /hiddenWishes
+      allow delete: if (
+        isHost() &&
+        isValidId(wishId) &&
+        existsAfter(/databases/$(database)/documents/hiddenWishes/$(wishId))
+      );
+    }
+
+    // Strictly host-only collection holding hidden wishes (unauthenticated & non-host reads DENIED)
+    match /hiddenWishes/{wishId} {
+      allow get: if isHost() && isValidId(wishId);
+      allow list: if isHost() && request.query.limit != null && request.query.limit <= 150;
+      allow create: if (
+        isHost() &&
+        isValidId(wishId) &&
+        isValidWish(incoming()) &&
+        incoming().updatedAt == request.time &&
+        !existsAfter(/databases/$(database)/documents/wishes/$(wishId))
+      );
+      allow update: if false;
+      allow delete: if (
+        isHost() &&
+        isValidId(wishId) &&
+        existsAfter(/databases/$(database)/documents/wishes/$(wishId))
+      );
+    }
+
+    // Host-only access gate verified directly by Firestore security rules
+    match /hostAccess/{accessId} {
+      allow get: if isHost() && isValidId(accessId);
+      allow list, create, update, delete: if false;
+    }
+
+    // Publicly readable projector lottery state; strictly writable ONLY by verified hosts
+    match /appState/{docId} {
+      allow get: if docId == 'lottery';
+      allow list: if false;
+      allow create: if isHost() && docId == 'lottery' && isValidLotteryState(incoming());
+      allow update: if isHost() && docId == 'lottery' && isValidLotteryState(incoming());
       allow delete: if false;
     }
   }

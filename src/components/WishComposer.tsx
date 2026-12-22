@@ -1,4 +1,4 @@
-import { type FormEvent, type KeyboardEvent, type RefObject, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, type RefObject, useRef, useState } from 'react';
 import { Send } from 'lucide-react';
 import {
   DEFAULT_AUTHOR,
@@ -27,12 +27,15 @@ export function WishComposer({
   const [color, setColor] = useState<WishColor>('butter');
   const [localError, setLocalError] = useState<string | null>(null);
   const [justPosted, setJustPosted] = useState(false);
+  const submittingRef = useRef(false);
 
   const selectedTheme = WISH_COLOR_MAP[color];
   const trimmedLength = text.trim().length;
+  const remainingChars = Math.max(0, MAX_WISH_LENGTH - text.length);
   const displayError = localError || submitError;
 
   const submitWish = async () => {
+    if (submittingRef.current || isSubmitting) return;
     const cleanText = text.trim();
     if (!cleanText) {
       setLocalError('請先寫下一句新年願望再貼上去喔。');
@@ -46,12 +49,18 @@ export function WishComposer({
 
     const cleanAuthor = author.trim().slice(0, MAX_AUTHOR_LENGTH) || DEFAULT_AUTHOR;
     setLocalError(null);
+    submittingRef.current = true;
 
-    const ok = await onSubmit({
-      text: cleanText,
-      author: cleanAuthor,
-      color,
-    });
+    let ok = false;
+    try {
+      ok = await onSubmit({
+        text: cleanText,
+        author: cleanAuthor,
+        color,
+      });
+    } finally {
+      submittingRef.current = false;
+    }
 
     if (ok) {
       setText('');
@@ -90,20 +99,30 @@ export function WishComposer({
         <label htmlFor="wish-text-input" className="sr-only">
           新年願望
         </label>
-        <textarea
-          ref={textareaRef}
-          id="wish-text-input"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            if (localError) setLocalError(null);
-          }}
-          onKeyDown={handleKeyDown}
-          maxLength={MAX_WISH_LENGTH}
-          rows={3}
-          placeholder="寫下一句你的新年願望……"
-          className="w-full min-h-[96px] resize-none bg-transparent font-serif text-[17px] leading-[1.6] text-[#1B1816] placeholder:text-[#1B1816]/40 focus:outline-none"
-        />
+        <div className="flex items-start justify-between gap-3">
+          <textarea
+            ref={textareaRef}
+            id="wish-text-input"
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (localError) setLocalError(null);
+            }}
+            onKeyDown={handleKeyDown}
+            maxLength={MAX_WISH_LENGTH}
+            rows={3}
+            placeholder="寫下一句你的新年願望……"
+            className="min-w-0 flex-1 min-h-[96px] resize-none bg-transparent font-serif text-[17px] leading-[1.6] text-[#1B1816] placeholder:text-[#1B1816]/40 focus:outline-none"
+          />
+          <span
+            aria-live="polite"
+            className={`shrink-0 pt-1 font-mono text-[11px] font-bold tabular-nums whitespace-nowrap ${
+              remainingChars === 0 ? 'text-[#B93822]' : 'text-[#1B1816]/65'
+            }`}
+          >
+            還能打 {remainingChars} 字
+          </span>
+        </div>
 
         <div className="my-2 flex items-center justify-between gap-3 border-y border-dashed border-[#1B1816]/20 py-3">
           <input
@@ -155,10 +174,14 @@ export function WishComposer({
           <button
             type="submit"
             disabled={isSubmitting || trimmedLength === 0}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 border border-[#1B1816] bg-[#B93822] px-5 py-2.5 font-serif text-[13px] font-bold text-white transition-all duration-150 hover:bg-[#9D2E1B] active:translate-x-0.5 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B1816] focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
+            className={`inline-flex min-h-[44px] items-center justify-center gap-2 border border-[#1B1816] px-5 py-2.5 font-serif text-[13px] font-bold text-white transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B1816] focus-visible:ring-offset-2 whitespace-nowrap shrink-0 ${
+              isSubmitting
+                ? 'bg-[#8C8680] cursor-not-allowed'
+                : 'bg-[#B93822] hover:bg-[#9D2E1B] active:translate-x-0.5 active:translate-y-0.5 disabled:bg-[#9C9690] disabled:cursor-not-allowed'
+            }`}
           >
             <Send className="h-3.5 w-3.5" aria-hidden="true" />
-            {isSubmitting ? '張貼中…' : '貼上去'}
+            {isSubmitting ? '貼上中…' : '貼上去'}
           </button>
         </div>
 

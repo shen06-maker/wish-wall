@@ -8,7 +8,7 @@
         "text": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 140,
+          "maxLength": 20,
           "description": "The wish message written by a participant."
         },
         "color": {
@@ -30,6 +30,10 @@
           "type": "number",
           "description": "Total number of heart reactions on the wish."
         },
+        "hidden": {
+          "type": "boolean",
+          "description": "Whether the wish is hidden from public wall and projector screen by a verified host."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -42,6 +46,42 @@
         }
       },
       "required": ["text", "color", "author", "tilt", "likes", "createdAt", "updatedAt"]
+    },
+    "HostAccess": {
+      "title": "HostAccess",
+      "description": "Server-side security-rule gate document path used exclusively to verify verified host email membership.",
+      "type": "object",
+      "properties": {}
+    },
+    "LotteryState": {
+      "title": "LotteryState",
+      "description": "Synchronized projector draw state controlled strictly by verified hosts.",
+      "type": "object",
+      "properties": {
+        "active": {
+          "type": "boolean",
+          "description": "Whether the lottery overlay is currently displayed on the projector screen."
+        },
+        "winnerWishId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Document ID of the currently drawn wish, or empty string when inactive."
+        },
+        "drawnIds": {
+          "type": "array",
+          "description": "Bounded list of wish IDs already drawn so winners do not repeat."
+        },
+        "drawToken": {
+          "type": "number",
+          "description": "Monotonically increasing integer identifying each draw event."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest draw update."
+        }
+      },
+      "required": ["active", "winnerWishId", "drawnIds", "drawToken", "updatedAt"]
     }
   },
   "firestore": {
@@ -49,7 +89,25 @@
       "schema": {
         "$ref": "#/entities/Wish"
       },
-      "description": "Public shared collection of New Year sticky-note wishes for the workshop board. No login required; no PII stored."
+      "description": "Public shared collection of visible New Year sticky-note wishes. No login required; no PII stored. Older docs without a hidden field remain visible."
+    },
+    "/hiddenWishes/{wishId}": {
+      "schema": {
+        "$ref": "#/entities/Wish"
+      },
+      "description": "Host-only collection storing hidden wishes moved atomically out of /wishes so unauthenticated clients cannot read them from Firestore."
+    },
+    "/hostAccess/{accessId}": {
+      "schema": {
+        "$ref": "#/entities/HostAccess"
+      },
+      "description": "Host-only verification gate enforced directly in firestore.rules."
+    },
+    "/appState/{docId}": {
+      "schema": {
+        "$ref": "#/entities/LotteryState"
+      },
+      "description": "Projector lottery state document (/appState/lottery), readable publicly and writable only by verified hosts."
     }
   }
 }
